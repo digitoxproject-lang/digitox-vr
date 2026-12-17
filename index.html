@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIGI.TOX – Acetamiprid 3D / VR</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1726;color:#edf4f7;font-family:Arial,sans-serif}
+#hud{position:absolute;z-index:5;top:14px;left:16px;max-width:380px;background:#10243acc;
+border:1px solid #47717e;border-radius:14px;padding:14px 16px;line-height:1.45;backdrop-filter:blur(8px)}
+h1{font-size:18px;margin:0 0 6px;color:#fff} .muted{font-size:12px;color:#c5d6dd}
+#legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:12px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+#status{margin-top:8px;color:#f2c66d;font-size:12px}
+#help{position:absolute;bottom:12px;left:16px;z-index:5;font-size:12px;color:#d4e2e8;background:#10243acc;padding:8px 11px;border-radius:9px}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="hud">
+<h1>Acetamiprid – 3D molekulový model</h1>
+<div>Sumárny vzorec: <b>C₁₀H₁₁ClN₄</b></div>
+<div class="muted">Guľôčkovo-tyčinkový model • 3D konformácia vypočítaná z molekulovej konektivity</div>
+<div id="legend">
+<span><i class="dot" style="background:#4b525c"></i>C</span>
+<span><i class="dot" style="background:#ebeff2"></i>H</span>
+<span><i class="dot" style="background:#2d69dc"></i>N</span>
+<span><i class="dot" style="background:#2da55f"></i>Cl</span>
+</div>
+<div id="status">Na počítači: ťahaj myšou na otáčanie, kolieskom približuj. Vo VR stlač „ENTER VR“ a stlačením spúšte ovládača uchop model.</div>
+</div>
+<div id="help">Model je didaktická 3D reprezentácia; rozmery väzieb a geometria sú modelované, nie experimentálne merané.</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {VRButton} from 'three/addons/webxr/VRButton.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1726);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.01, 100);
+camera.position.set(0, 0.5, 7);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled = true;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+document.body.appendChild(VRButton.createButton(renderer));
+scene.add(new THREE.HemisphereLight(0xddeeff,0x263344,2.1));
+const key = new THREE.DirectionalLight(0xffffff,2.4); key.position.set(3,5,6); scene.add(key);
+const fill = new THREE.DirectionalLight(0x77b9d1,1.1); fill.position.set(-5,-2,3); scene.add(fill);
+const molecule = new THREE.Group(); scene.add(molecule);
+const loader = new GLTFLoader();
+loader.load('./acetamiprid_3D_ball_and_stick.glb', gltf=>{
+  molecule.add(gltf.scene);
+  const box = new THREE.Box3().setFromObject(molecule);
+  const center = box.getCenter(new THREE.Vector3());
+  molecule.position.sub(center);
+  const size = box.getSize(new THREE.Vector3()).length();
+  molecule.scale.setScalar(3.2/size);
+  document.getElementById('status').textContent =
+    'Model načítaný. Vo VR uchop model spúšťou ovládača; otáčaj a približuj ho pohybom ruky.';
+}, undefined, err=>{
+  document.getElementById('status').textContent='Chyba načítania GLB. Skontroluj, či sú HTML a GLB v rovnakom priečinku na HTTPS serveri.';
+});
+const controls = new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.minDistance=2; controls.maxDistance=14;
+
+// VR controller grab interaction.
+const controllers=[];
+for(let i=0;i<2;i++){
+  const controller=renderer.xr.getController(i);
+  scene.add(controller); controllers.push(controller);
+  controller.userData.grabbing=false;
+  controller.addEventListener('selectstart',()=>{
+    if(!molecule.parent) return;
+    controller.userData.grabbing=true;
+    controller.attach(molecule);
+  });
+  controller.addEventListener('selectend',()=>{
+    if(controller.userData.grabbing){
+      controller.userData.grabbing=false;
+      scene.attach(molecule);
+    }
+  });
+  const grip=renderer.xr.getControllerGrip(i); scene.add(grip);
+}
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body></html>
