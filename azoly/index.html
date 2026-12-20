@@ -52,10 +52,18 @@ button.primary{background:var(--teal);border-color:var(--teal);color:white}butto
 <div class="vr">VR režim závisí od zariadenia a prehliadača (Meta Quest Browser / WebXR).</div>
 <div class="info">PC: myšou otáčaj, kolieskom približuj, klikni na atóm. Modely sú vypočítané didaktické konformácie.</div>
 <div id="atomInfo"></div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const DATA={"tebukonazol": {"name": "Tebukonazol", "formula": "C16H22ClN3O", "atoms": 43}, "propikonazol": {"name": "Propikonazol", "formula": "C15H17Cl2N3O2", "atoms": 39}, "difenokonazol": {"name": "Difenokonazol", "formula": "C19H17Cl2N3O3", "atoms": 44}, "myklobutanil": {"name": "Myklobutanil", "formula": "C15H17ClN4", "atoms": 37}, "epoxikonazol": {"name": "Epoxikonazol", "formula": "C17H13ClFN3O", "atoms": 36}};
 const root=document.getElementById('stage');
