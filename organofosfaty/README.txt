@@ -1,4 +1,4 @@
-DIGI.TOX – 3D laboratórium azolových fungicídov
+DIGI.TOX – 3D laboratórium organofosfátov
 
 Obsah: index.html a päť súborov GLB. Nahrajte všetky súbory do jedného priečinka na GitHub Pages.
 Otvorte index.html cez HTTPS hosting; lokálne otvorenie môže blokovať načítanie GLB/ES modulov.

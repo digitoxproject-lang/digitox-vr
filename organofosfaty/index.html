@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DIGI.TOX – 3D laboratórium azolových fungicídov</title>
+<title>DIGI.TOX – 3D laboratórium organofosfátov</title>
 <style>
 :root{--teal:#087e83;--navy:#10243a;--pale:#e7f1f4;--line:#d6e0e5}
 *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fff;font-family:Inter,Arial,sans-serif;color:var(--navy)}
@@ -26,12 +26,12 @@ button.primary{background:var(--teal);border-color:var(--teal);color:white}butto
 <body>
 <div id="stage"></div>
 <div class="panel">
-  <h1>DIGI.TOX – 3D laboratórium azolových fungicídov</h1><div class="sub">Interaktívne molekulové modely • azolové fungicídy</div>
-  <select id="compoundSelect"><option value="tebukonazol.glb">Tebukonazol</option>
-<option value="propikonazol.glb">Propikonazol</option>
-<option value="difenokonazol.glb">Difenokonazol</option>
-<option value="myklobutanil.glb">Myklobutanil</option>
-<option value="epoxikonazol.glb">Epoxikonazol</option></select>
+  <h1>DIGI.TOX – 3D laboratórium organofosfátov</h1><div class="sub">Interaktívne molekulové modely • organofosfátové pesticídy</div>
+  <select id="compoundSelect"><option value="malation.glb">Malatión</option>
+<option value="diazinon.glb">Diazinón</option>
+<option value="fenitrotion.glb">Fenitrotión</option>
+<option value="parathion.glb">Paratión</option>
+<option value="acefat.glb">Acefát</option></select>
   <div class="formula" id="formula"></div>
   <div class="hint">Vyberte pesticíd a potom kliknite na atóm. Molekulu môžete otáčať a približovať; v podporovanom VR prehliadači ju možno skúmať ovládačmi.</div>
   <div id="status">Pripravuje sa 3D model…</div>
@@ -65,7 +65,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const DATA={"tebukonazol": {"name": "Tebukonazol", "formula": "C16H22ClN3O", "atoms": 43}, "propikonazol": {"name": "Propikonazol", "formula": "C15H17Cl2N3O2", "atoms": 39}, "difenokonazol": {"name": "Difenokonazol", "formula": "C19H17Cl2N3O3", "atoms": 44}, "myklobutanil": {"name": "Myklobutanil", "formula": "C15H17ClN4", "atoms": 37}, "epoxikonazol": {"name": "Epoxikonazol", "formula": "C17H13ClFN3O", "atoms": 36}};
+const DATA={"malation": {"name": "Malatión", "formula": "C10H19O6PS2", "atoms": 38}, "diazinon": {"name": "Diazinón", "formula": "C12H21N2O3PS", "atoms": 40}, "fenitrotion": {"name": "Fenitrotión", "formula": "C9H12NO5PS", "atoms": 29}, "parathion": {"name": "Paratión", "formula": "C10H14NO5PS", "atoms": 32}, "acefat": {"name": "Acefát", "formula": "C4H10NO3PS", "atoms": 20}};
 const root=document.getElementById('stage');
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0xffffff);
 const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,1000);camera.position.set(0,0,15);
