@@ -1,0 +1,190 @@
+```
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DIGI.TOX – 3D laboratórium azolových fungicídov</title>
+<style>
+:root{--teal:#087e83;--navy:#10243a;--pale:#e7f1f4;--line:#d6e0e5}
+*{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fff;font-family:Inter,Arial,sans-serif;color:var(--navy)}
+#stage{position:fixed;inset:0;background:#fff} canvas{display:block;width:100%;height:100%}
+.panel{position:fixed;z-index:5;left:16px;top:14px;width:min(420px,calc(100vw - 32px));padding:14px 16px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 26px rgba(16,36,58,.10)}
+h1{font-size:20px;margin:0 0 6px;font-weight:750} .sub{font-size:12px;color:#597080;margin-bottom:10px}
+select{width:100%;padding:10px 12px;border:1px solid #b9cbd2;border-radius:10px;background:#f5fafb;font-size:14px;color:var(--navy);font-weight:650}
+.formula{font-size:18px;font-weight:750;color:var(--teal);margin:8px 0}
+.hint{font-size:12px;line-height:1.45;color:#526775} #status{font-size:12px;color:var(--teal);margin-top:8px}
+.controls{position:fixed;z-index:5;right:16px;top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:48vw}
+button{border:1px solid #b9cbd2;background:#fff;color:var(--navy);border-radius:10px;padding:10px 13px;font-weight:650;cursor:pointer}
+button.primary{background:var(--teal);border-color:var(--teal);color:white}button:hover{filter:brightness(.96)}
+.legend{position:fixed;z-index:5;left:16px;bottom:14px;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:11px;display:flex;gap:12px;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.info{position:fixed;z-index:5;right:16px;bottom:14px;max-width:360px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.4}
+#atomInfo{display:none;position:fixed;z-index:6;left:50%;bottom:76px;transform:translateX(-50%);width:min(360px,calc(100vw - 32px));background:white;border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px #10243a22;font-size:13px}
+#atomInfo strong{color:var(--teal)} .vr{position:fixed;z-index:5;bottom:82px;left:50%;transform:translateX(-50%);font-size:11px;color:#7a8a91;background:#f3f5f6;padding:8px 12px;border-radius:8px}
+@media(max-width:700px){.panel{width:calc(100vw - 24px);left:12px;top:12px}h1{font-size:17px}.controls{top:auto;bottom:125px;right:12px;max-width:calc(100vw - 24px)}.controls button{padding:8px 10px;font-size:12px}.legend{left:12px;bottom:12px;max-width:calc(100vw - 24px)}.info{display:none}.vr{bottom:78px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="panel">
+  <h1>DIGI.TOX – 3D laboratórium azolových fungicídov</h1><div class="sub">Interaktívne molekulové modely • azolové fungicídy</div>
+  <select id="compoundSelect"><option value="tebukonazol.glb">Tebukonazol</option>
+<option value="propikonazol.glb">Propikonazol</option>
+<option value="difenokonazol.glb">Difenokonazol</option>
+<option value="myklobutanil.glb">Myklobutanil</option>
+<option value="epoxikonazol.glb">Epoxikonazol</option></select>
+  <div class="formula" id="formula"></div>
+  <div class="hint">Vyberte pesticíd a potom kliknite na atóm. Molekulu môžete otáčať a približovať; v podporovanom VR prehliadači ju možno skúmať ovládačmi.</div>
+  <div id="status">Pripravuje sa 3D model…</div>
+</div>
+<div class="controls">
+  <button id="reset">Reset pohľadu</button><button class="primary" id="atoms">Atómy</button><button class="primary" id="bonds">Väzby</button><button id="clear">Zrušiť výber</button>
+</div>
+<div class="legend">
+  <span><i class="dot" style="background:#555b61"></i>C – uhlík</span>
+  <span><i class="dot" style="background:#dce0e4;border:1px solid #aab4ba"></i>H – vodík</span>
+  <span><i class="dot" style="background:#205cdb"></i>N – dusík</span>
+  <span><i class="dot" style="background:#e02e36"></i>O – kyslík</span>
+  <span><i class="dot" style="background:#f4c21b"></i>S – síra</span>
+  <span><i class="dot" style="background:#f07820"></i>P – fosfor</span>
+  <span><i class="dot" style="background:#19ad65"></i>Cl – chlór</span>
+  <span><i class="dot" style="background:#42bda0"></i>F – fluór</span>
+</div>
+<div class="vr">VR: Trigger – výber atómu alebo látky • podrž Grip – uchopenie a presun molekuly.</div>
+<div class="info">PC: myšou otáčaj, kolieskom približuj, klikni na atóm. Modely sú vypočítané didaktické konformácie.</div>
+<div id="atomInfo"></div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+const DATA={"tebukonazol": {"name": "Tebukonazol", "formula": "C16H22ClN3O", "atoms": 43}, "propikonazol": {"name": "Propikonazol", "formula": "C15H17Cl2N3O2", "atoms": 39}, "difenokonazol": {"name": "Difenokonazol", "formula": "C19H17Cl2N3O3", "atoms": 44}, "myklobutanil": {"name": "Myklobutanil", "formula": "C15H17ClN4", "atoms": 37}, "epoxikonazol": {"name": "Epoxikonazol", "formula": "C17H13ClFN3O", "atoms": 36}};
+const root=document.getElementById('stage');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xffffff);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,1000);camera.position.set(0,0,15);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0xffffff,1);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.xr.enabled=true;root.appendChild(renderer.domElement);
+const vrButton=VRButton.createButton(renderer);vrButton.style.position='fixed';vrButton.style.left='50%';vrButton.style.bottom='18px';vrButton.style.transform='translateX(-50%)';vrButton.style.zIndex='20';document.body.appendChild(vrButton);
+scene.add(new THREE.HemisphereLight(0xffffff,0x89949b,2.1));
+const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(5,8,10);scene.add(key);
+const fill=new THREE.DirectionalLight(0xffffff,1.1);fill.position.set(-7,-3,5);scene.add(fill);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.07;controls.minDistance=3;controls.maxDistance=45;
+const loader=new GLTFLoader();let molecule=null, atomMeshes=[],bondMeshes=[],selected=null,showAtoms=true,showBonds=true;
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+const controllerRays=[],vrMenuItems=[],vrUi=[];
+let vrInfoPanel=null, vrInfoTexture=null;
+const elementLabels={C:'Uhlík',H:'Vodík',N:'Dusík',O:'Kyslík',S:'Síra',P:'Fosfor',Cl:'Chlór',F:'Fluór'};
+function makeCanvasTexture(lines,width=1024,height=420){
+ const c=document.createElement('canvas');c.width=width;c.height=height;const x=c.getContext('2d');
+ x.fillStyle='rgba(255,255,255,0.97)';x.fillRect(0,0,width,height);
+ x.strokeStyle='#087e83';x.lineWidth=8;x.strokeRect(4,4,width-8,height-8);
+ x.fillStyle='#10243a';x.font='bold 42px Arial';x.fillText(lines[0]||'',36,68);
+ x.font='30px Arial';x.fillStyle='#334b5b';
+ lines.slice(1).forEach((t,i)=>x.fillText(t,36,128+i*48));
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+}
+function makeVrPanel(textLines,position,scale){
+ const mesh=new THREE.Mesh(new THREE.PlaneGeometry(scale[0],scale[1]),new THREE.MeshBasicMaterial({map:makeCanvasTexture(textLines),transparent:true,side:THREE.DoubleSide}));
+ mesh.position.set(...position);scene.add(mesh);vrUi.push(mesh);return mesh;
+}
+function showVrInfo(element,index){
+ if(vrInfoPanel){scene.remove(vrInfoPanel);vrInfoPanel.material.map.dispose();vrInfoPanel.material.dispose();vrUi.splice(vrUi.indexOf(vrInfoPanel),1);}
+ const label=elementLabels[element]||element||'Atóm';
+ vrInfoPanel=makeVrPanel(['VYBRANÝ ATÓM: '+label+' ('+element+')','Atóm je súčasťou molekulovej štruktúry','Farba zodpovedá prvku podľa legendy','Pozícia atómu: '+(index+1)],[-1.35,1.05,-2.5],[1.8,.74]);
+}
+function buildVrMenu(){
+ vrMenuItems.forEach(o=>scene.remove(o));vrMenuItems.length=0;
+ const names=[['Tebukonazol','tebukonazol.glb'],['Propikonazol','propikonazol.glb'],['Difenokonazol','difenokonazol.glb'],['Myklobutanil','myklobutanil.glb'],['Epoxikonazol','epoxikonazol.glb']];
+ names.forEach((item,i)=>{
+  const tex=makeCanvasTexture([item[0],'Vybrať molekulu'],512,150);
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.05,.31),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
+  mesh.position.set(1.25,1.15-i*.38,-2.35);mesh.userData.compoundFile=item[1];mesh.userData.isVrMenu=true;
+  scene.add(mesh);vrMenuItems.push(mesh);
+ });
+ makeVrPanel(['DIGI.TOX – AZOLOVÉ FUNGICÍDY','Vyberte látku ovládačom','Namierte na názov a stlačte Trigger'],[.55,1.65,-2.4],[2.25,.48]);
+}
+function selectAtomObject(obj){
+ resetSelection();selected=obj;selected.material=selected.material.clone();
+ if(selected.material.emissive){selected.material.emissive=new THREE.Color(0x54d6cf);selected.material.emissiveIntensity=.65;}
+ const parts=selected.name.split('_');const el=parts[2]||parts[1]||'Atóm';
+ const index=atomMeshes.indexOf(selected);
+ atomInfo.innerHTML='<strong>Vybraný atóm: '+(elementLabels[el]||el)+' ('+el+')</strong><br>Atóm je súčasťou molekulovej štruktúry pesticídu. Farba zodpovedá prvku podľa legendy.';
+ atomInfo.style.display='block';showVrInfo(el,index);
+}
+function onControllerSelect(event){
+ const controller=event.target;const tempMatrix=new THREE.Matrix4();tempMatrix.identity().extractRotation(controller.matrixWorld);
+ const ray=new THREE.Raycaster();ray.ray.origin.setFromMatrixPosition(controller.matrixWorld);ray.ray.direction.set(0,0,-1).applyMatrix4(tempMatrix);
+ const menuHits=ray.intersectObjects(vrMenuItems,false);
+ if(menuHits.length){select.value=menuHits[0].object.userData.compoundFile;loadModel(select.value);return;}
+ const hits=ray.intersectObjects(atomMeshes,false);if(hits.length)selectAtomObject(hits[0].object);
+}
+let grabbingController=null, grabStartController=null, grabStartMolecule=null;
+function controllerRay(controller){
+ const m=new THREE.Matrix4().identity().extractRotation(controller.matrixWorld);
+ const ray=new THREE.Raycaster();
+ ray.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+ ray.ray.direction.set(0,0,-1).applyMatrix4(m);
+ return ray;
+}
+function beginGrab(event){
+ const controller=event.target;
+ if(!molecule || !renderer.xr.isPresenting) return;
+ const ray=controllerRay(controller);
+ const menuHit=ray.intersectObjects(vrMenuItems,false);
+ const atomHit=ray.intersectObjects(atomMeshes,false);
+ if(menuHit.length || atomHit.length) return;
+ const modelHits=ray.intersectObject(molecule,true);
+ if(!modelHits.length) return;
+ grabbingController=controller;
+ grabStartController=controller.position.clone();
+ grabStartMolecule=molecule.position.clone();
+}
+function updateGrab(){
+ if(!grabbingController || !molecule) return;
+ const delta=grabbingController.position.clone().sub(grabStartController);
+ molecule.position.copy(grabStartMolecule).add(delta);
+}
+function endGrab(event){if(grabbingController===event.target){grabbingController=null;grabStartController=null;grabStartMolecule=null;}}
+function setupVrControllers(){
+ for(let i=0;i<2;i++){
+  const controller=renderer.xr.getController(i);
+  controller.addEventListener('select',onControllerSelect);
+  controller.addEventListener('squeezestart',beginGrab);
+  controller.addEventListener('squeezeend',endGrab);
+  scene.add(controller);
+  const points=[new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-4)];
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x087e83}));
+  controller.add(line);controllerRays.push(controller);
+ }
+}
+
+const select=document.getElementById('compoundSelect'),formula=document.getElementById('formula'),status=document.getElementById('status'),atomInfo=document.getElementById('atomInfo');
+function clearModel(){if(molecule)scene.remove(molecule);molecule=null;atomMeshes=[];bondMeshes=[];selected=null;atomInfo.style.display='none';}
+function fitModel(obj){const box=new THREE.Box3().setFromObject(obj);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());obj.position.sub(center);const max=Math.max(size.x,size.y,size.z);const scale=6.2/max;obj.scale.setScalar(scale);camera.position.set(0,0,Math.max(11, max*scale*2.7));controls.target.set(0,0,0);controls.update();}
+function loadModel(file){clearModel();const d=DATA[file.replace('.glb','')];formula.textContent=d.formula;status.textContent='Načítava sa '+d.name+'…';loader.load('./'+file,gltf=>{
+ molecule=gltf.scene; molecule.traverse(o=>{if(o.isMesh){const n=o.name||'';if(n.startsWith('atom_'))atomMeshes.push(o);else if(n.startsWith('bond_'))bondMeshes.push(o);o.userData.originalMaterial=o.material.clone();}});
+ scene.add(molecule);fitModel(molecule);applyVisibility();status.textContent=d.name+' načítaný • '+atomMeshes.length+' atómových pozícií';},undefined,e=>{status.textContent='Model sa nepodarilo načítať. Skontrolujte, či je GLB súbor v rovnakom priečinku ako index.html.';console.error(e);});}
+function applyVisibility(){atomMeshes.forEach(o=>o.visible=showAtoms);bondMeshes.forEach(o=>o.visible=showBonds);}
+function resetSelection(){if(selected)selected.material=selected.userData.originalMaterial;selected=null;atomInfo.style.display='none';}
+function pick(clientX,clientY){pointer.x=(clientX/innerWidth)*2-1;pointer.y=-(clientY/innerHeight)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(atomMeshes,false);if(!hits.length){resetSelection();return;}selectAtomObject(hits[0].object);}
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===0){const wasDragging=controls.enabled;setTimeout(()=>{if(wasDragging)pick(e.clientX,e.clientY);},0);}});
+document.getElementById('reset').onclick=()=>{if(molecule)fitModel(molecule);resetSelection();};
+document.getElementById('atoms').onclick=()=>{showAtoms=!showAtoms;applyVisibility();};
+document.getElementById('bonds').onclick=()=>{showBonds=!showBonds;applyVisibility();};
+document.getElementById('clear').onclick=resetSelection;
+select.addEventListener('change',()=>loadModel(select.value));
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+buildVrMenu();setupVrControllers();
+function animate(){controls.update();updateGrab();renderer.render(scene,camera);}renderer.setAnimationLoop(animate);
+loadModel(select.value);
+</script>
+</body></html>
+```
