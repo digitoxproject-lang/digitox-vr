@@ -1,0 +1,99 @@
+<!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>DIGI.TOX – Pesticídy 3D VR</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fff!important;color:#172b3a;font-family:Arial,sans-serif}canvas{display:block;background:#fff!important}
+.panel{background:rgba(255,255,255,.97);border:1px solid #d2dfe5;border-radius:13px;padding:12px 14px;box-shadow:0 6px 24px #17324720}
+#top{position:absolute;z-index:5;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;gap:12px;pointer-events:none}#intro,#tools{pointer-events:auto}#intro{max-width:390px}h1{font-size:18px;margin:0 0 5px}.muted{font-size:12px;color:#49616f;line-height:1.4}#formula{font-size:17px;font-weight:bold;margin:5px 0;color:#087e83}#status{font-size:12px;color:#087e83;margin-top:6px}
+#tools{display:flex;gap:7px;align-content:flex-start;justify-content:flex-end;flex-wrap:wrap;max-width:520px}button,select{border:1px solid #9ab5bf;background:#f4f8fa;color:#17384a;border-radius:8px;padding:9px 11px;font-weight:600}button{cursor:pointer}button:hover,button.active{background:#087e83;color:#fff;border-color:#087e83}
+#atomcard{display:none;position:absolute;z-index:6;right:14px;top:125px;width:min(320px,calc(100vw - 28px))}#symbol{font-size:30px;font-weight:bold;color:#087e83}#atomcard h2{font-size:16px;margin:3px 0 7px}#atomcard p{font-size:13px;line-height:1.45;margin:5px 0;color:#344e5c}
+#legend{position:absolute;z-index:5;left:14px;bottom:14px;display:flex;gap:10px;flex-wrap:wrap;font-size:12px}#help{position:absolute;z-index:5;right:14px;bottom:14px;max-width:400px;text-align:right;font-size:12px;color:#344e5c}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+@media(max-width:700px){#top{display:block;left:8px;right:8px;top:8px}#intro{max-width:none}#tools{justify-content:flex-start;margin-top:6px}#atomcard{top:auto;bottom:100px;right:8px}#help{display:none}#legend{left:8px;bottom:8px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
+<div id="top"><div id="intro" class="panel"><h1>DIGI.TOX – 3D molekulové laboratórium</h1><select id="compound"></select><div id="formula"></div><div class="muted">Vyber látku a potom klikni na atóm alebo naň namier VR ovládačom.</div><div id="status">Načítavam…</div></div>
+<div id="tools"><button id="reset">Reset pohľadu</button><button id="atoms" class="active">Atómy</button><button id="bonds" class="active">Väzby</button><button id="clear">Zrušiť výber</button></div></div>
+<div id="atomcard" class="panel"><div id="symbol"></div><h2 id="atomtitle"></h2><p id="role"></p><p id="detail"></p></div>
+<div id="legend" class="panel"><span><i class="dot" style="background:#4b525c"></i>C uhlík</span><span><i class="dot" style="background:#ebeff2;border:1px solid #aaa"></i>H vodík</span><span><i class="dot" style="background:#2d69dc"></i>N dusík</span><span><i class="dot" style="background:#dc3737"></i>O kyslík</span><span><i class="dot" style="background:#2da55f"></i>Cl chlór</span><span><i class="dot" style="background:#ebbe23"></i>S síra</span><span><i class="dot" style="background:#eb7d23"></i>P fosfor</span></div>
+<div id="help" class="panel">PC: myšou otáčaj, kolieskom približuj. VR: namier ovládač na atóm a stlač spúšť; mimo atómov uchop molekulu.</div>
+<script type="module">
+import * as THREE from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {VRButton} from 'three/addons/webxr/VRButton.js';
+const compounds=[{"name": "Atrazín", "file": "atrazin.glb", "formula": "C₈H₁₄ClN₅", "atoms": 28, "smiles": "CCNc1nc(Cl)nc(NC(C)C)n1"}, {"name": "Tiakloprid", "file": "tiakloprid.glb", "formula": "C₁₀H₉ClN₄S", "atoms": 25, "smiles": "N#CN=C1SCCN1Cc1ccc(Cl)nc1"}, {"name": "Imidakloprid", "file": "imidakloprid.glb", "formula": "C₉H₁₀ClN₅O₂", "atoms": 27, "smiles": "O=[N+]([O-])/N=C1\\NCCN1Cc1ccc(Cl)nc1"}, {"name": "Tiametoxám", "file": "tiametoxam.glb", "formula": "C₈H₁₀ClN₅O₃S", "atoms": 28, "smiles": "CN1COCN(Cc2cnc(Cl)s2)/C1=N/[N+](=O)[O-]"}, {"name": "Chlorpyrifos", "file": "chlorpyrifos.glb", "formula": "C₉H₁₁Cl₃NO₃PS", "atoms": 29, "smiles": "CCOP(=S)(OCC)Oc1nc(Cl)c(Cl)cc1Cl"}];
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xffffff);const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.01,100);camera.position.set(0,.3,5.2);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;renderer.setClearColor(0xffffff,1);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;document.body.appendChild(renderer.domElement);document.body.appendChild(VRButton.createButton(renderer));
+scene.add(new THREE.HemisphereLight(0xffffff,0x8999a3,2.7));const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(3,5,7);scene.add(key);const fill=new THREE.DirectionalLight(0xc5e4ed,1.5);fill.position.set(-5,-2,4);scene.add(fill);
+const molecule=new THREE.Group();scene.add(molecule);let atomMeshes=[],bondMeshes=[],selected=null,atomsOn=true,bondsOn=true;
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=1.5;controls.maxDistance=14;
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+const descriptions={C:['Uhlík','Uhlíkový skelet','Uhlík tvorí základ organickej štruktúry a vytvára väzby s ďalšími atómami.'],H:['Vodík','Súčasť organických skupín','Vodíky dopĺňajú väzbové usporiadanie molekuly a ovplyvňujú jej priestorový tvar.'],N:['Dusík','Dusíkaté funkčné skupiny','Dusík sa môže nachádzať v heterocykloch alebo v nitrilových, nitro- či iných dusíkatých skupinách; presná úloha závisí od polohy.'],O:['Kyslík','Kyslíkaté funkčné skupiny','Kyslík sa môže podieľať na éterových, karbonylových, nitro alebo fosfátových skupinách podľa konkrétnej molekuly.'],Cl:['Chlór','Halogénový substituent','Chlór je súčasťou halogénovaného úseku molekuly a ovplyvňuje jej elektronické a fyzikálno-chemické vlastnosti.'],S:['Síra','Síra v heterocykle alebo ti skupine','Síra je súčasťou heterocyklického kruhu alebo organosulfurovej funkčnej skupiny podľa štruktúry látky.'],P:['Fosfor','Fosforová funkčná skupina','Fosfor tvorí centrum organofosforovej skupiny a je viazaný na kyslík a/alebo síru.']};
+// VR menu: floating 3D panel with molecule selection and atom information.
+const vrUI = new THREE.Group();
+scene.add(vrUI);
+vrUI.position.set(-0.95, 1.35, -1.65);
+
+function makeLabelTexture(lines, opts={}) {
+  const canvas=document.createElement('canvas'); canvas.width=1024; canvas.height=512;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle=opts.background || '#ffffff'; ctx.fillRect(0,0,1024,512);
+  ctx.strokeStyle='#087e83'; ctx.lineWidth=8; ctx.strokeRect(4,4,1016,504);
+  ctx.fillStyle=opts.color || '#17384a';
+  let y=opts.startY || 100;
+  for (const line of lines) {
+    ctx.font=line.size+'px Arial'; ctx.fillText(line.text,36,y); y+=line.step || 72;
+  }
+  const tex=new THREE.CanvasTexture(canvas); tex.colorSpace=THREE.SRGBColorSpace;
+  return tex;
+}
+function makeVRPanel(w,h,x,y,z,texture) {
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:texture,transparent:false}));
+  mesh.position.set(x,y,z); vrUI.add(mesh); return mesh;
+}
+function makeVRButton(label,index) {
+  const canvas=document.createElement('canvas'); canvas.width=768; canvas.height=180;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#eaf3f5'; ctx.fillRect(0,0,768,180);
+  ctx.strokeStyle='#087e83'; ctx.lineWidth=8; ctx.strokeRect(4,4,760,172);
+  ctx.fillStyle='#17384a'; ctx.font='bold 46px Arial'; ctx.fillText(label,28,112);
+  const tex=new THREE.CanvasTexture(canvas); tex.colorSpace=THREE.SRGBColorSpace;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.88,.205),new THREE.MeshBasicMaterial({map:tex}));
+  mesh.position.set(.49, .43-index*.235, .015); mesh.userData.vrAction=()=>{sel.value=String(index);loadCompound(index);updateVRHeader();};
+  vrUI.add(mesh); vrButtons.push(mesh);
+}
+const vrButtons=[];
+const headerCanvas=document.createElement('canvas'); headerCanvas.width=1024; headerCanvas.height=220;
+const headerCtx=headerCanvas.getContext('2d');
+const headerTex=new THREE.CanvasTexture(headerCanvas); headerTex.colorSpace=THREE.SRGBColorSpace;
+const vrHeader=makeVRPanel(1.05,.225,.52,.70,0,headerTex);
+function updateVRHeader(){ 
+  headerCtx.clearRect(0,0,1024,220); headerCtx.fillStyle='#ffffff'; headerCtx.fillRect(0,0,1024,220);
+  headerCtx.fillStyle='#087e83'; headerCtx.font='bold 54px Arial'; headerCtx.fillText('DIGI.TOX – VÝBER MOLEKULY',28,70);
+  const item=compounds[Number(sel.value)||0]; headerCtx.fillStyle='#17384a'; headerCtx.font='bold 48px Arial'; headerCtx.fillText(item.name+'  |  '+item.formula,28,150); headerTex.needsUpdate=true;
+}
+
+function clearSelection(){if(selected){selected.material.emissive.setHex(0);selected.scale.setScalar(1);selected=null}document.getElementById('atomcard').style.display='none'}
+function selectAtom(o){if(!o?.userData.element)return;clearSelection();selected=o;selected.material.emissive.setHex(0x245c55);selected.scale.setScalar(1.4);let d=descriptions[o.userData.element];document.getElementById('symbol').textContent=o.userData.element;document.getElementById('atomtitle').textContent=d[0]+' – atóm '+(o.userData.index+1);document.getElementById('role').textContent=d[1];document.getElementById('detail').textContent=d[2];document.getElementById('atomcard').style.display='block';updateVRInfo(o.userData.element,o.userData.index)}
+function atomHit(ray){const hits=ray.intersectObjects(atomMeshes,false);return hits.length?hits[0].object:null}
+function loadCompound(index){clearSelection();while(molecule.children.length){molecule.remove(molecule.children[0])}atomMeshes=[];bondMeshes=[];let item=compounds[index];document.getElementById('formula').textContent=item.formula;document.getElementById('status').textContent='Načítavam '+item.name+'…';new GLTFLoader().load('./'+item.file,g=>{molecule.add(g.scene);let box=new THREE.Box3().setFromObject(molecule),center=box.getCenter(new THREE.Vector3());molecule.position.sub(center);molecule.scale.setScalar(4.5/box.getSize(new THREE.Vector3()).length());g.scene.traverse(o=>{if(!o.isMesh)return;let m=o.name.match(/^atom_(\d+)_([A-Za-z]+)/);if(m){o.userData.index=+m[1];o.userData.element=m[2];o.material=o.material.clone();o.material.emissive=new THREE.Color(0);atomMeshes.push(o)}else if(o.name.startsWith('bond_'))bondMeshes.push(o)});atomMeshes.forEach(a=>a.visible=atomsOn);bondMeshes.forEach(b=>b.visible=bondsOn);document.getElementById('status').textContent=item.name+' načítaný • '+atomMeshes.length+' atómových pozícií.';camera.position.set(0,.3,5.2);controls.target.set(0,0,0);controls.update()},undefined,()=>document.getElementById('status').textContent='Chyba načítania modelu '+item.file)}
+const sel=document.getElementById('compound');compounds.forEach((c,i)=>{let o=document.createElement('option');o.value=i;o.textContent=c.name;sel.appendChild(o)});sel.onchange=()=>{loadCompound(+sel.value);updateVRHeader()};compounds.forEach((c,i)=>makeVRButton(c.name,i));updateVRHeader();
+renderer.domElement.addEventListener('pointerdown',e=>{let r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1));raycaster.setFromCamera(pointer,camera);let h=atomHit(raycaster);if(h)selectAtom(h)});
+document.getElementById('reset').onclick=()=>{clearSelection();camera.position.set(0,.3,5.2);controls.target.set(0,0,0);controls.update()};document.getElementById('clear').onclick=clearSelection;
+document.getElementById('atoms').onclick=e=>{atomsOn=!atomsOn;e.currentTarget.classList.toggle('active',atomsOn);atomMeshes.forEach(a=>a.visible=atomsOn);if(!atomsOn)clearSelection()};
+document.getElementById('bonds').onclick=e=>{bondsOn=!bondsOn;e.currentTarget.classList.toggle('active',bondsOn);bondMeshes.forEach(b=>b.visible=bondsOn)};
+const uiRaycaster=new THREE.Raycaster();
+for(let i=0;i<2;i++){
+  let ctl=renderer.xr.getController(i);scene.add(ctl);
+  let line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-4)]),new THREE.LineBasicMaterial({color:0x087e83}));
+  ctl.add(line);ctl.userData.grab=false;
+  ctl.addEventListener('selectstart',()=>{
+    const origin=ctl.getWorldPosition(new THREE.Vector3());
+    const direction=new THREE.Vector3(0,0,-1).applyQuaternion(ctl.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    uiRaycaster.set(origin,direction);
+    const uiHits=uiRaycaster.intersectObjects(vrButtons,false);
+    if(uiHits.length && uiHits[0].object.userData.vrAction){uiHits[0].object.userData.vrAction();return;}
+    const atom=atomHit(uiRaycaster);
+    if(atom){selectAtom(atom);return;}
+    clearSelection();ctl.userData.grab=true;ctl.attach(molecule);
+  });
+  ctl.addEventListener('selectend',()=>{if(ctl.userData.grab){ctl.userData.grab=false;scene.attach(molecule);}});
+}
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});loadCompound(0);updateVRHeader();
+</script></body></html>
