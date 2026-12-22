@@ -116,7 +116,7 @@ function addRoomHotspots(){
   }
   // Zachovanie jednoduchej navigácie v ostatných miestnostiach.
   if(current!==1 && current!==9){
-    addHotspot('Ďalší pohľad',new THREE.Vector3(0,0,-1),()=>loadRoom(current+1));
+    addHotspot('Ďalší pohľad',new THREE.Vector3(-0.7,0,-0.7),()=>loadRoom(current+1));
   }
 }
 function loadRoom(i){
