@@ -161,7 +161,23 @@ controllers.forEach(c=>{
   );
   c.add(line);
 });
-loadRoom(0);
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const mouse = new THREE.Vector2(
+    ((event.clientX - rect.left) / rect.width) * 2 - 1,
+    -((event.clientY - rect.top) / rect.height) * 2 + 1
+  );
+
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(hotspots, true);
+
+  if (hits.length) {
+    let o = hits[0].object;
+    while (o && !o.userData.action) o = o.parent;
+    if (o && o.userData.action) o.userData.action();
+  }
+});
+  loadRoom(0);
 window.addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
 });
