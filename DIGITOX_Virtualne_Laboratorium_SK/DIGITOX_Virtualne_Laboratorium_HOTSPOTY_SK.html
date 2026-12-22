@@ -108,6 +108,9 @@ function addRoomHotspots(){
     addHotspot('Vstup do laboratória',new THREE.Vector3(0,-.05,-1),()=>loadRoom(2));
     addHotspot('Mikroskop – video',new THREE.Vector3(.58,.05,-1),()=>showVideo(1));
   }
+  if(current===2){
+  addHotspot('Laminárny box – Pestovanie buniek',new THREE.Vector3(0,.15,-1),()=>showVideo(0));
+}
   if(current===9){
     addHotspot('ELISA reader – video',new THREE.Vector3(0,-.08,-1),()=>showVideo(2));
   }
