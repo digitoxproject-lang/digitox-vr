@@ -109,14 +109,14 @@ function addRoomHotspots(){
     addHotspot('Mikroskop – video',new THREE.Vector3(.58,.05,-1),()=>showVideo(1));
   }
   if(current===2){
-  addHotspot('Laminárny box – Pestovanie buniek',new THREE.Vector3(0,0,-1),()=>showVideo(0));
+  addHotspot('Laminárny box – Pestovanie buniek',new THREE.Vector3(-0.7,0,-0.7),()=>showVideo(0));
 }
   if(current===9){
     addHotspot('ELISA reader – video',new THREE.Vector3(0,-.08,-1),()=>showVideo(2));
   }
   // Zachovanie jednoduchej navigácie v ostatných miestnostiach.
   if(current!==1 && current!==9){
-    addHotspot('Ďalší pohľad',new THREE.Vector3(-0.7,0,-0.7),()=>loadRoom(current+1));
+    addHotspot('Ďalší pohľad',new THREE.Vector3(1,0,-0.3),()=>loadRoom(current+1));
   }
 }
 function loadRoom(i){
