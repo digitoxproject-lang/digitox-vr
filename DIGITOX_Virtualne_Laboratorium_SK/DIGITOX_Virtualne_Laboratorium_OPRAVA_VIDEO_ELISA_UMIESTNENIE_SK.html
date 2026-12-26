@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DIGI.TOX – Virtuálne laboratórium</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:Arial,sans-serif}#app{position:fixed;inset:0}#hud{position:fixed;z-index:5;left:16px;top:14px;max-width:min(440px,calc(100vw - 32px));background:#102431dd;border:1px solid #5b8294;border-radius:14px;padding:12px 14px;backdrop-filter:blur(8px)}#hud h1{font-size:17px;margin:0 0 5px}#hud p{font-size:12px;margin:0;color:#d4e4eb}#controls{position:fixed;z-index:5;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:min(95vw,900px)}button,select{background:#087e8b;color:white;border:0;border-radius:10px;padding:11px 14px;font-weight:600;font-size:14px;cursor:pointer}button.secondary{background:#243d4b;border:1px solid #65808c}#panel{display:none;position:fixed;z-index:10;right:16px;top:16px;width:min(390px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:#102431f2;border:1px solid #6b95a5;border-radius:14px;padding:16px;box-sizing:border-box}#panel h2{margin:0 30px 10px 0;font-size:19px}#panel p{line-height:1.45;font-size:14px;color:#e3edf1}#panel .close{float:right;background:#435866;padding:6px 10px}#panel iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px;background:#000}#hint{position:fixed;z-index:4;bottom:80px;left:50%;transform:translateX(-50%);background:#102431cc;padding:8px 12px;border-radius:9px;font-size:12px;text-align:center;max-width:90vw}#status{font-size:11px;color:#a8c6d3;margin-top:6px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body><div id="app"></div>
+<div id="hud"><h1>DIGI.TOX – Virtuálne laboratórium</h1><p id="roomName">Chodba – vstup do laboratória</p><div id="status">Načítavam panorámu…</div></div>
+<div id="hint">Na počítači: ťahaj myšou a klikaj na označené body. V Meta Quest 3: namier ovládač na hotspot a stlač Trigger.</div>
+<div id="controls"><button id="prev" class="secondary">← Predchádzajúca</button><select id="rooms" aria-label="Výber miestnosti"></select><button id="next" class="secondary">Ďalšia →</button><button id="video1">Pestovanie buniek</button><button id="video2">Integrita membrány spermií</button><button id="video3">Detekcia steroidných hormónov</button></div>
+<div id="panel"><button class="close" id="closePanel">Zavrieť ✕</button><h2 id="panelTitle">Video</h2><p id="panelText">Video sa otvorí v prehrávači SharePoint. Je potrebné prihlásenie alebo povolený prístup.</p><iframe id="videoFrame" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe><p><a id="openVideo" target="_blank" rel="noopener" style="color:#7de3ee">Otvoriť video v novom okne</a></p></div>
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const base='panoramy/';
+const rooms=[
+['Chodba – vstup do laboratória','panorama_01.jpg'],
+['Laboratórium – pracovná zóna','panorama_02.jpg'],
+['Laboratórium – laminárny box','panorama_03.jpg'],
+['Laboratórium – laminárny box a pracovisko','panorama_04.jpg'],
+['Chodba – prechod','panorama_05.jpg'],
+['Chodba – vstupné dvere','panorama_06.jpg'],
+['Laboratórium – vstup','panorama_07.jpg'],
+['Laboratórium – pracovné stoly','panorama_08.jpg'],
+['Laboratórium – analytické pracovisko','panorama_09.jpg'],
+['Laboratórium – prístroje','panorama_10.jpg'],
+['Chodba – orientačný pohľad','panorama_11.jpg']
+];
+const videos=[
+{title:'Pestovanie buniek – Cell Cultivation',url:'https://uniag1-my.sharepoint.com/personal/holly_uniag_sk/_layouts/15/embed.aspx?UniqueId=471444b1-11ea-4b89-ab0d-73765eaf8a26&embed=%7B%22ust%22%3Atrue%2C%22hv%22%3A%22CopyEmbedCode%22%7D&referrer=StreamWebApp&referrerScenario=EmbedDialog.Create'},
+{title:'Integrita membrány spermií – Sperm Membrane Integrity',url:'https://uniag1-my.sharepoint.com/personal/holly_uniag_sk/_layouts/15/embed.aspx?UniqueId=75acf462-73f5-4051-88a5-ac656d4a48b7&embed=%7B%22ust%22%3Atrue%2C%22hv%22%3A%22CopyEmbedCode%22%7D&referrer=StreamWebApp&referrerScenario=EmbedDialog.Create'},
+{title:'Detekcia steroidných hormónov – Steroid Hormone Detection',url:'https://uniag1-my.sharepoint.com/personal/holly_uniag_sk/_layouts/15/embed.aspx?UniqueId=302e03bf-8a18-4c7e-a1cf-627bf03b09a3&embed=%7B%22ust%22%3Atrue%2C%22hv%22%3A%22CopyEmbedCode%22%7D&referrer=StreamWebApp&referrerScenario=EmbedDialog.Create'}
+];
+
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,1000);
+camera.position.set(0,0,0.01);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled=true;
+document.querySelector('#app').appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enablePan=false;controls.enableZoom=false;controls.rotateSpeed=-.25;
+document.body.appendChild(VRButton.createButton(renderer));
+
+const sphere=new THREE.Mesh(new THREE.SphereGeometry(20,64,40).scale(-1,1,1),new THREE.MeshBasicMaterial({color:0xffffff}));
+scene.add(sphere);
+const loader=new THREE.TextureLoader();
+let current=0, hotspots=[];
+const raycaster=new THREE.Raycaster();
+const tempMatrix=new THREE.Matrix4();
+const roomSelect=document.querySelector('#rooms');
+rooms.forEach((r,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(i+1)+'. '+r[0];roomSelect.appendChild(o)});
+
+function makeLabel(text){
+  const canvas=document.createElement('canvas');
+  canvas.width=512; canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='rgba(8,35,48,0.92)';
+  ctx.beginPath(); ctx.roundRect(8,8,496,112,24); ctx.fill();
+  ctx.strokeStyle='#00ffd0'; ctx.lineWidth=6; ctx.stroke();
+  ctx.fillStyle='#ffffff'; ctx.font='bold 34px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(text,256,66,460);
+  const texture=new THREE.CanvasTexture(canvas);
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));
+  sprite.scale.set(2.8,.7,1);
+  sprite.position.set(0,.62,0);
+  return sprite;
+}
+function clearHotspots(){
+  hotspots.forEach(h=>{scene.remove(h);h.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}})});
+  hotspots=[];
+}
+function addHotspot(label,position,action){
+  const g=new THREE.Group();
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.20,.29,32),new THREE.MeshBasicMaterial({color:0x00ffd0,side:THREE.DoubleSide}));
+  g.add(ring);
+  const dot=new THREE.Mesh(new THREE.SphereGeometry(.09,16,12),new THREE.MeshBasicMaterial({color:0xffffff}));
+  g.add(dot);
+  g.add(makeLabel(label));
+  g.position.copy(position).normalize().multiplyScalar(8);
+  g.userData={label,action};
+  scene.add(g);hotspots.push(g);
+}
+function showVideo(i){
+  const v=videos[i];
+  if(renderer.xr.isPresenting){
+    // Najprv ukončíme immersive VR reláciu a až potom otvoríme SharePoint
+    // v tom istom paneli prehliadača. window.open býva v Quest VR blokované.
+    const session=renderer.xr.getSession();
+    if(session){
+      session.end().then(()=>{
+        window.location.assign(v.url);
+      }).catch(()=>{
+        window.location.assign(v.url);
+      });
+    }else{
+      window.location.assign(v.url);
+    }
+    return;
+  }
+  document.querySelector('#panelTitle').textContent=v.title;
+  document.querySelector('#videoFrame').src=v.url;
+  document.querySelector('#openVideo').href=v.url;
+  document.querySelector('#panel').style.display='block';
+}
+function addFloorHotspot(label, direction, action){
+  // Kruh je umiestnený na spodnej časti panoramatickej gule a orientovaný smerom k používateľovi.
+  const g=new THREE.Group();
+  const ring=new THREE.Mesh(
+    new THREE.RingGeometry(.28,.42,48),
+    new THREE.MeshBasicMaterial({color:0x00ffd0,side:THREE.DoubleSide,transparent:true,opacity:.95,depthTest:false})
+  );
+  g.add(ring);
+  const inner=new THREE.Mesh(
+    new THREE.CircleGeometry(.27,48),
+    new THREE.MeshBasicMaterial({color:0x087e8b,side:THREE.DoubleSide,transparent:true,opacity:.72,depthTest:false})
+  );
+  g.add(inner);
+  const sprite=makeLabel(label);
+  sprite.position.set(0,.62,0);
+  sprite.scale.set(2.6,.65,1);
+  g.add(sprite);
+  const dir=direction.clone().normalize();
+  g.position.copy(dir).multiplyScalar(7.7);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir.clone().negate());
+  g.userData={label,action};
+  scene.add(g);
+  hotspots.push(g);
+}
+function addRoomHotspots(){
+  // Smerové vektory sú počiatočné umiestnenie hotspotov; po prvom teste ich môžeme doladiť podľa pohľadu v Quest 3.
+  if(current===1){
+    addHotspot('Vstup do laboratória',new THREE.Vector3(0,-.05,-1),()=>loadRoom(2));
+    addHotspot('Mikroskop – video',new THREE.Vector3(.58,.05,-1),()=>showVideo(1));
+  }
+  if(current===2){
+  addHotspot('Laminárny box – Pestovanie buniek',new THREE.Vector3(-0.7,0,-0.7),()=>showVideo(0));
+}
+  if(current===9){
+    // Hotspot je posunutý na bielo-modrý ELISA reader na centrálnom stole.
+    addHotspot('Detekcia steroidných hormónov – video',new THREE.Vector3(-.96,-.27,-.02),()=>showVideo(2));
+  }
+  // Podlahové teleporty: Trigger na kruhu presunie používateľa do susednej panorámy.
+  if(current < rooms.length-1){
+    addFloorHotspot('Pokračovať do ďalšej miestnosti',new THREE.Vector3(0,-.72,-.69),()=>loadRoom(current+1));
+  }
+  if(current > 0){
+    addFloorHotspot('Návrat do predchádzajúcej miestnosti',new THREE.Vector3(0,-.72,.69),()=>loadRoom(current-1));
+  }
+}
+function loadRoom(i){
+  current=(i+rooms.length)%rooms.length;
+  roomSelect.value=current;
+  document.querySelector('#roomName').textContent=rooms[current][0];
+  document.querySelector('#status').textContent='Pohľad '+(current+1)+' z '+rooms.length;
+  loader.load(base+rooms[current][1],t=>{
+    t.colorSpace=THREE.SRGBColorSpace;
+    if(sphere.material.map)sphere.material.map.dispose();
+    sphere.material.map=t;sphere.material.needsUpdate=true;
+  },undefined,()=>{document.querySelector('#status').textContent='Nepodarilo sa načítať panorámu: '+rooms[current][1]});
+  clearHotspots();
+  addRoomHotspots();
+}
+document.querySelector('#closePanel').onclick=()=>{
+  document.querySelector('#panel').style.display='none';
+  document.querySelector('#videoFrame').src='about:blank';
+};
+document.querySelector('#prev').onclick=()=>loadRoom(current-1);
+document.querySelector('#next').onclick=()=>loadRoom(current+1);
+roomSelect.onchange=e=>loadRoom(+e.target.value);
+document.querySelector('#video1').onclick=()=>showVideo(0);
+document.querySelector('#video2').onclick=()=>showVideo(1);
+document.querySelector('#video3').onclick=()=>showVideo(2);
+
+const controllers=[renderer.xr.getController(0),renderer.xr.getController(1)];
+controllers.forEach(c=>{
+  c.addEventListener('selectstart',()=>{
+    tempMatrix.identity().extractRotation(c.matrixWorld);
+    raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld);
+    raycaster.ray.direction.set(0,0,-1).applyMatrix4(tempMatrix);
+    const hits=raycaster.intersectObjects(hotspots,true);
+    if(hits.length){
+      let o=hits[0].object;
+      while(o&&!o.userData.action)o=o.parent;
+      if(o?.userData.action)o.userData.action();
+    }
+  });
+  scene.add(c);
+  const line=new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-5)]),
+    new THREE.LineBasicMaterial({color:0x00ffd0})
+  );
+  c.add(line);
+});
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const mouse = new THREE.Vector2(
+    ((event.clientX - rect.left) / rect.width) * 2 - 1,
+    -((event.clientY - rect.top) / rect.height) * 2 + 1
+  );
+
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(hotspots, true);
+
+  if (hits.length) {
+    let o = hits[0].object;
+    while (o && !o.userData.action) o = o.parent;
+    if (o && o.userData.action) o.userData.action();
+  }
+});
+  loadRoom(0);
+window.addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+});
+renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+</script></body></html>
